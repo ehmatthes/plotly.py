@@ -1,3 +1,5 @@
+from importlib import import_module
+
 import plotly.graph_objs as go
 import plotly.io as pio
 from collections import namedtuple, OrderedDict
@@ -1196,6 +1198,20 @@ def _escape_col_name(columns, col_name, extra):
     return col_name
 
 
+def get_df_implementation():
+    """Get an installed dataframe implementation."""
+    for df_implementation in ("pandas", "polars"):
+        try:
+            return import_module(df_implementation)
+        except ImportError:
+            pass
+
+    msg = (
+        "A dataframe implementation such as Pandas or Polars is required if "
+        "no dataframe is provided."
+    )
+    raise NotImplementedError(msg)
+
 def to_named_series(x, name=None, native_namespace=None):
     """Assuming x is list-like or even an existing Series, returns a new Series named `name`."""
     # With `pass_through=True`, the original object will be returned if unable to convert
@@ -1206,13 +1222,8 @@ def to_named_series(x, name=None, native_namespace=None):
     elif native_namespace is not None:
         return nw.new_series(name=name, values=x, native_namespace=native_namespace)
     else:
-        try:
-            import pandas as pd
-
-            return nw.new_series(name=name, values=x, native_namespace=pd)
-        except ImportError:
-            msg = "Pandas installation is required if no dataframe is provided."
-            raise NotImplementedError(msg)
+        df_implementation = get_df_implementation()
+        return nw.new_series(name=name, values=x, native_namespace=df_implementation)
 
 
 def process_args_into_dataframe(
@@ -1438,13 +1449,7 @@ def process_args_into_dataframe(
     length = len(df_output[next(iter(df_output))]) if len(df_output) else 0
 
     if native_namespace is None:
-        try:
-            import pandas as pd
-
-            native_namespace = pd
-        except ImportError:
-            msg = "Pandas installation is required if no dataframe is provided."
-            raise NotImplementedError(msg)
+        native_namespace = get_df_implementation()
 
     if ranges:
         import numpy as np
